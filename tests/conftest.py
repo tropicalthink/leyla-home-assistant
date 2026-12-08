@@ -28,7 +28,6 @@ UPDATES_CURRENT: dict[str, Any] = {
     "automatic": True,
     "state": "current",
     "newer": None,
-    "needs_plan": False,
     "held": None,
     "failure": None,
     "progress": None,
@@ -118,6 +117,7 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
         patch(
             "custom_components.leyla.api.LeylaApi.start_scan", new_callable=AsyncMock
         ) as start_scan,
+        patch("custom_components.leyla.api.LeylaApi.sessions", new_callable=AsyncMock) as sessions,
         # No real socket: tests drive the hub through FakeSocket.
         patch("custom_components.leyla.hub.LeylaHub._run", new_callable=AsyncMock),
     ):
@@ -131,7 +131,9 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
         series_continue.return_value = None
         updates.return_value = UPDATES_CURRENT
         findings.return_value = []
+        sessions.return_value = {TV_ID, TV2_ID}
         yield {
+            "sessions": sessions,
             "catalog_counts": catalog_counts,
             "catalog_list": catalog_list,
             "continue_watching": continue_watching,

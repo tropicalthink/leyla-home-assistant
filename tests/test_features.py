@@ -107,7 +107,6 @@ async def test_update_current_and_newer(
 @pytest.mark.parametrize(
     ("status", "summary"),
     [
-        ({"needs_plan": True}, "This server needs a plan to take the newer release."),
         (
             {"state": "held", "held": {"code": "X", "detail": "Rehearsal found worse"}},
             "Rehearsal found worse",
@@ -139,7 +138,7 @@ async def test_update_install(
         UPDATE_DOMAIN, SERVICE_INSTALL, {ATTR_ENTITY_ID: UPDATE}, blocking=True
     )
     mock_api["install_update"].assert_awaited_once()
-    mock_api["install_update"].side_effect = LeylaApiError(409, "RELEASE_NEEDS_PLAN")
+    mock_api["install_update"].side_effect = LeylaApiError(409, "RELEASE_BUSY")
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call(
             UPDATE_DOMAIN, SERVICE_INSTALL, {ATTR_ENTITY_ID: UPDATE}, blocking=True

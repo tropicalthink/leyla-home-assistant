@@ -86,10 +86,8 @@ class LeylaServerUpdate(CoordinatorEntity[LeylaCoordinator[dict[str, Any] | None
 
     @property
     def release_summary(self) -> str | None:
-        """Held, waiting for a plan or failed: the server's reason, briefly."""
+        """Held or failed: the server's reason, briefly."""
         status = self._status
-        if status.get("needs_plan"):
-            return "This server needs a plan to take the newer release."
         held = status.get("held")
         if status.get("state") == "held" and isinstance(held, dict):
             return str(held.get("detail") or held.get("code") or "") or None

@@ -13,8 +13,11 @@ The full guide is at **[leyla.media/home-assistant](https://leyla.media/home-ass
 
 ## Install
 
-1. In HACS, open the menu, choose **Custom repositories**, add this
-   repository with the type **Integration**, and install **Leyla**.
+1. [![Open in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tropicalthink&repository=leyla-home-assistant&category=integration)
+   opens this repository in the Marketplace (Home Assistant 2026.11 and
+   later) or in HACS; install **Leyla**. By hand in HACS: open the menu,
+   choose **Custom repositories**, add this repository with the type
+   **Integration**.
 2. Restart Home Assistant.
 3. A Leyla server on your network shows up under **Settings > Devices &
    services** as discovered: press **Add**. Otherwise choose **Add
@@ -33,9 +36,11 @@ moves, **Reconfigure** takes the new address and keeps the sign-in.
 ## What you get
 
 **A media player per TV.** Every TV that runs Leyla signed in to your
-account (LG and Samsung, Android TV, Google TV and Fire TV) appears as a
-device with a media player: what plays, the poster, position and length,
-play, pause, stop, seek, next episode and, where the TV owns it, volume.
+account appears as a device with a media player: what plays, the poster,
+position and length, play, pause, stop, seek, next episode and, where the
+TV owns it, volume. Where the TV apps are today: Roku by sideload, Android
+TV and Google TV in Google Play testing, LG, Samsung, Hisense and Fire TV
+on their way to the stores (the web app on a TV's browser works too).
 
 - **Browse** Continue watching and every library, down to seasons and
   episodes, from the media browser, and play any of it on the TV. Playing a
@@ -49,8 +54,9 @@ play, pause, stop, seek, next episode and, where the TV owns it, volume.
 
 A command from Home Assistant takes control of the TV only for that command
 and releases it straight after. A TV that is switched off stays as
-unavailable and comes back when it opens Leyla again; one that is gone for
-good can be deleted from its device page.
+unavailable and comes back when it opens Leyla again. A TV whose sign-in is
+gone (signed out in Your devices, or signed in again) is removed by itself;
+any other can be deleted from its device page.
 
 **On the server's device:**
 

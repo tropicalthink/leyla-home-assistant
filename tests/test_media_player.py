@@ -305,3 +305,60 @@ async def test_media_image_uses_the_series_poster(
     # Cached: a second ask does not refetch.
     assert await entity.async_get_media_image() == (b"jpeg-bytes", "image/jpeg")
     mock_api["fetch_image"].assert_awaited_once_with("/api/v1/artwork/p2/def.jpg")
+
+
+async def test_tv_that_signed_in_again_replaces_its_old_self(
+    hass: HomeAssistant, entry: MockConfigEntry, mock_api: dict[str, Any]
+) -> None:
+    hub, _ = await setup(hass, entry)
+    hub.handle_envelope(devices_event(1, tv(TV_ID)))
+    await hass.async_block_till_done()
+    registry = dr.async_get(hass)
+    assert registry.async_get_device_by_identifier((DOMAIN, TV_ID), entry.entry_id) is not None
+
+    # The TV signs out and in again: its old sign-in is gone, the new one
+    # is on the list under a new id.
+    mock_api["sessions"].return_value = {TV2_ID}
+    hub.handle_envelope(devices_event(2, tv(TV2_ID)))
+    await hass.async_block_till_done()
+
+    assert registry.async_get_device_by_identifier((DOMAIN, TV_ID), entry.entry_id) is None
+    assert registry.async_get_device_by_identifier((DOMAIN, TV2_ID), entry.entry_id) is not None
+    assert hass.states.get(ENTITY) is None or hass.states.get(ENTITY).state == STATE_UNAVAILABLE
+    assert TV_ID not in hub.devices
+
+
+async def test_tv_switched_off_keeps_its_device(
+    hass: HomeAssistant, entry: MockConfigEntry, mock_api: dict[str, Any]
+) -> None:
+    hub, _ = await setup(hass, entry)
+    hub.handle_envelope(devices_event(1, tv(TV_ID)))
+    await hass.async_block_till_done()
+
+    # Off the list, its sign-in still there: only switched off.
+    hub.handle_envelope(devices_event(2, tv(TV2_ID, name="Bedroom")))
+    await hass.async_block_till_done()
+
+    assert (
+        dr.async_get(hass).async_get_device_by_identifier((DOMAIN, TV_ID), entry.entry_id)
+        is not None
+    )
+    assert hass.states.get(ENTITY).state == STATE_UNAVAILABLE
+
+
+async def test_sign_ins_unreadable_keeps_every_tv(
+    hass: HomeAssistant, entry: MockConfigEntry, mock_api: dict[str, Any]
+) -> None:
+    from custom_components.leyla.api import LeylaConnectionError
+
+    hub, _ = await setup(hass, entry)
+    hub.handle_envelope(devices_event(1, tv(TV_ID)))
+    await hass.async_block_till_done()
+    mock_api["sessions"].side_effect = LeylaConnectionError("down")
+    hub.handle_envelope(devices_event(2, tv(TV2_ID, name="Bedroom")))
+    await hass.async_block_till_done()
+
+    assert (
+        dr.async_get(hass).async_get_device_by_identifier((DOMAIN, TV_ID), entry.entry_id)
+        is not None
+    )

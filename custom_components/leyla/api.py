@@ -168,6 +168,20 @@ class LeylaApi:
             raise LeylaCodeGone
         raise self._error(status, body)
 
+    async def sessions(self) -> set[str]:
+        """The ids of this account's sign-ins that still exist (Your devices).
+        A TV on the remote list is one of them: its id is its sign-in's."""
+        status, body = await self._request("GET", "/api/v1/auth/sessions")
+        if (
+            status != 200
+            or not isinstance(body, dict)
+            or not isinstance(body.get("sessions"), list)
+        ):
+            raise LeylaConnectionError(f"unexpected answer to /auth/sessions: {status}")
+        return {
+            str(row["id"]) for row in body["sessions"] if isinstance(row, dict) and row.get("id")
+        }
+
     async def live_ticket(self) -> str:
         """A single-use ticket for the live channel, valid 30 s."""
         status, body = await self._request("POST", "/api/v1/live/ticket")

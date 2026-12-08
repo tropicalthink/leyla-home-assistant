@@ -41,8 +41,7 @@ async def async_get_config_entry_diagnostics(
         "update": None
         if hub.updates is None or hub.updates.data is None
         else {
-            key: hub.updates.data.get(key)
-            for key in ("running", "state", "channel", "automatic", "needs_plan")
+            key: hub.updates.data.get(key) for key in ("running", "state", "channel", "automatic")
         },
         "findings": None
         if hub.findings is None

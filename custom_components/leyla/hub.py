@@ -23,6 +23,7 @@ import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -94,15 +95,23 @@ def tv_device_info(hub: LeylaHub, device_id: str) -> DeviceInfo:
     """A TV's device, the same from every platform, so whichever registers it
     first gives it its name."""
     device = hub.devices.get(device_id)
-    info = DeviceInfo(
+    # Built whole, never set like a dict: DeviceInfo is a dataclass from
+    # Home Assistant 2026.12, where item assignment is deprecated (it stops
+    # working in 2027.12), and a TypedDict before it.
+    if hub.server_device_id is not None:
+        return DeviceInfo(
+            identifiers={(DOMAIN, device_id)},
+            name=device.name if device else "TV",
+            manufacturer="Leyla",
+            model="TV",
+            via_device_id=hub.server_device_id,
+        )
+    return DeviceInfo(
         identifiers={(DOMAIN, device_id)},
         name=device.name if device else "TV",
         manufacturer="Leyla",
         model="TV",
     )
-    if hub.server_device_id is not None:
-        info["via_device_id"] = hub.server_device_id
-    return info
 
 
 def signal_library(entry_id: str) -> str:
@@ -248,8 +257,40 @@ class LeylaHub:
             await self.api.me()
         except LeylaAuthError:
             self._sign_out()
+            return
         except LeylaError:
-            pass
+            return
+        await self.prune_gone_tvs()
+
+    async def prune_gone_tvs(self) -> None:
+        """Remove the TVs whose sign-in no longer exists.
+
+        A TV is on the list under its sign-in's id, so a TV that signs in
+        again comes back as a new device. One that is off the list may only
+        be switched off and keeps its device; one whose sign-in was signed
+        out or ran out is gone for good and would otherwise stay
+        "unavailable" forever beside its newer self.
+        """
+        try:
+            alive = await self.api.sessions()
+        except LeylaAuthError:
+            self._sign_out()
+            return
+        except LeylaError as err:
+            _LOGGER.debug("sign-ins unavailable, TVs kept: %s", err)
+            return
+        registry = dr.async_get(self.hass)
+        for device in dr.async_entries_for_config_entry(registry, self.entry.entry_id):
+            ids = {identifier for domain, identifier in device.identifiers if domain == DOMAIN}
+            if not ids or self.entry.entry_id in ids or ids & (self.listed | alive):
+                continue
+            # A device belongs to one config entry (Home Assistant 2026.12):
+            # remove it, its entities go with it.
+            registry.async_remove_device(device.id)
+            for identifier in ids:
+                self.devices.pop(identifier, None)
+                self.players_added.discard(identifier)
+                self.selects_added.discard(identifier)
 
     @callback
     def _sign_out(self) -> None:
@@ -430,6 +471,7 @@ class LeylaHub:
             return
         now = dt_util.utcnow()
         listed: set[str] = set()
+        arrived = False
         for raw in devices:
             if not isinstance(raw, dict) or not isinstance(raw.get("id"), str):
                 continue
@@ -438,6 +480,7 @@ class LeylaHub:
             state = raw.get("state") if isinstance(raw.get("state"), dict) else None
             known = self.devices.get(device_id)
             if known is None:
+                arrived = True
                 self.devices[device_id] = RemoteDevice(
                     id=device_id,
                     name=str(raw.get("name") or "TV"),
@@ -453,6 +496,10 @@ class LeylaHub:
                 known.reported_at = now
         self.listed = listed
         self._notify()
+        if arrived:
+            # A TV new to this run may be one that signed in again: its old
+            # self is now gone for good.
+            self.hass.async_create_task(self.prune_gone_tvs())
 
     @callback
     def _resync(self, topic: Any) -> None:
